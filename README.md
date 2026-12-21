@@ -1,57 +1,69 @@
-CLTV Prediction with BG-NBD and Gamma-Gamma
+# Customer Lifetime Value Prediction with BG-NBD and Gamma-Gamma
 
-Business Problem
+Predicting how much each customer of an omnichannel shoe retailer (FLO) will spend in the next six months, and grouping customers into value segments for sales and marketing planning.
 
-FLO wants to set a roadmap for sales and marketing activities. In order for the company to make a medium-long-term plan, it is necessary to estimate the potential value that existing customers will provide to the company in the future.
+## Business problem
 
-The dataset consists of information obtained from the past shopping behaviors of customers who made their last purchases as OmniChannel (both online and offline shopper) in 2020 - 2021.
+FLO wants a medium- to long-term plan for its sales and marketing activities. To build it, the company needs to know the future value that each existing customer is likely to bring.
 
-- master_id: Eşsiz müşteri numarası
-- order_channel : Alışveriş yapılan platforma ait hangi kanalın kullanıldığı (Android, ios, Desktop, Mobile, Offline)
-- last_order_channel : En son alışverişin yapıldığı kanal
-- first_order_date : Müşterinin yaptığı ilk alışveriş tarihi
-- last_order_date : Müşterinin yaptığı son alışveriş tarihi
-- last_order_date_online : Muşterinin online platformda yaptığı son alışveriş tarihi
-- last_order_date_offline : Muşterinin offline platformda yaptığı son alışveriş tarihi
-- order_num_total_ever_online : Müşterinin online platformda yaptığı toplam alışveriş sayısı
-- order_num_total_ever_offline : Müşterinin offline'da yaptığı toplam alışveriş sayısı
-- customer_value_total_ever_offline : Müşterinin offline alışverişlerinde ödediği toplam ücret
-- customer_value_total_ever_online : Müşterinin online alışverişlerinde ödediği toplam ücret
-- interested_in_categories_12 : Müşterinin son 12 ayda alışveriş yaptığı kategorilerin listesi
+## Data
 
-TASK 1: Preparing the Data
+About 20,000 customers who made their last purchase in 2020–2021 and shopped both online and offline.
 
-     1. Read the flo_data_20K.csv data. Make a copy of the dataframe. 
-     2. Define the outlier_thresholds and replace_with_thresholds functions required to suppress outliers.
-     Note: Frequency values must be integer when calculating cltv. Therefore, round the lower and upper limits with round(). 
-     3. Suppress "order_num_total_ever_online","order_num_total_ever_offline","customer_value_total_ever_offline","customer_value_total_ever_online" if there are outliers.
-     4. Omnichannel means that customers shop from both online and offline platforms. Create new variables for each customer's total purchases and spend. 
-     5. Examine the variable types. Change the type of variables that express date to date.
+| Column | Description |
+|---|---|
+| `master_id` | Unique customer ID |
+| `order_channel` | Channel used for shopping (Android, iOS, Desktop, Mobile, Offline) |
+| `last_order_channel` | Channel of the most recent purchase |
+| `first_order_date` / `last_order_date` | Dates of the first and the most recent purchase |
+| `last_order_date_online` / `last_order_date_offline` | Most recent online / offline purchase date |
+| `order_num_total_ever_online` / `_offline` | Total number of online / offline purchases |
+| `customer_value_total_ever_online` / `_offline` | Total online / offline spend |
+| `interested_in_categories_12` | Categories bought in the last 12 months |
 
-TASK 2: Creating the CLTV Data Structure
-      
-     1. Take 2 days after the date of the last purchase in the data set as the date of analysis. Create a new cltv dataframe with the values 
-           
-     2. customer_id, recency_cltv_weekly, T_weekly, frequency and monetary_cltv_avg. Monetary value will be expressed as average value per purchase, recency and tenure values will be expressed in weekly terms.
-           
-TASK 3: BG/NBD, Establishing Gamma-Gamma Models, Calculating CLTV
-            
-     1. Fit the BG/NBD model.
-                
-        a. Estimate expected purchases from customers in 3 months and add exp_sales_3_month to cltv dataframe.
-        b. Estimate expected purchases from customers in 6 months and add exp_sales_6_month to cltv dataframe.
-                
-     2. Fit the Gamma-Gamma model. Estimate the average value of the customers and add it to the cltv dataframe as exp_average_value.
-            
-     3. Calculate 6 months CLTV and add it to the dataframe with the name cltv.
-            
-         a. Standardize the cltv values you calculated and create the scaled_cltv variable.
-         b. Observe the 20 people with the highest Cltv value.
+> The dataset is private and is not included in this repository.
 
-TASK 4: Creating Segments by CLTV
-          
-     1. Divide all your customers into 4 groups (segments) according to the 6-month standardized CLTV and add the group names to the dataset. Add it to the dataframe with the name cltv_segment.
-          
-     2. Make short 6-month action suggestions to the management for 2 groups you will choose from among 4 groups.
+## Method
 
-TASK 5: Functionalize the whole process.                 
+Customer lifetime value is predicted with two probabilistic models from the [lifetimes](https://github.com/CamDavidsonPilon/lifetimes) library:
+
+| Model | What it predicts | Input |
+|---|---|---|
+| **BG-NBD** (Beta Geometric / Negative Binomial) | How many purchases a customer will make in a given period | Repeat purchases, recency, customer age |
+| **Gamma-Gamma** | How much a customer will spend per purchase | Repeat purchases, average spend |
+
+**6-month CLTV = expected number of purchases × expected average spend**, discounted by 1% per month.
+
+Steps:
+
+1. **Preparation:** cap extreme purchase counts and spend, combine online and offline totals, and convert date columns.
+2. **Summary table** per customer, with the analysis date set two days after the last purchase in the data:
+   - `frequency`: number of **repeat** purchases (total purchases − 1)
+   - `recency_weekly`: weeks between the first and the last purchase
+   - `T_weekly`: weeks between the first purchase and the analysis date
+   - `monetary_avg`: average spend per purchase
+3. **Model fitting:** BG-NBD and Gamma-Gamma. The script also checks the Gamma-Gamma assumption that purchase frequency and average spend are not correlated.
+4. **Prediction:** expected purchases in 3 and 6 months, expected average spend and 6-month CLTV.
+5. **Segmentation:** customers are split into four equal-sized groups by CLTV: **A** (highest) to **D** (lowest).
+
+## Using the segments
+
+Example actions for two of the segments:
+
+- **Segment A (highest expected value):** keep these customers engaged with loyalty rewards, early access to new collections and personalised recommendations, rather than discounts.
+- **Segment B:** these customers are valuable, but they are expected to buy less than segment A. Cross-category offers (for example, sportswear for shoe buyers) can raise their purchase frequency and move them into segment A.
+
+## How to run
+
+```bash
+pip install -r requirements.txt
+python cltv_prediction.py --data data/flo_data_20K.csv
+```
+
+The script prints the top customers and a summary per segment, and saves all predictions to the `output/` folder.
+
+> **Note:** the `lifetimes` library is no longer actively developed. Its models are now maintained in [PyMC-Marketing](https://www.pymc-marketing.io/). The code here works with lifetimes 0.11.
+
+## Tech stack
+
+Python, pandas, lifetimes
